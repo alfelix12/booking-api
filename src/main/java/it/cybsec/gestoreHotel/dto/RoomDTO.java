@@ -1,21 +1,18 @@
 package it.cybsec.gestoreHotel.dto;
 
-import it.cybsec.gestoreHotel.constants.RoomTypeEnum;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
-
+// RoomDTO
+import jakarta.validation.constraints.*;
 @Data
 @NoArgsConstructor
+@AllArgsConstructor
 public class RoomDTO {
-
     private Long id;
-    private String roomNumber;
-    private RoomTypeEnum roomType;
-    private int roomCapacity;
-    private BigDecimal roomPricePerNight;
-    private String roomDescription;
-    private boolean roomIsAvailable;
-    private Long hotelId;
+    private String number;
+    private String type;
+    @Positive private Double price;
 }
+

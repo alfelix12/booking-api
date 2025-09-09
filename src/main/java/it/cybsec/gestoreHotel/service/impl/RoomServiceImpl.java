@@ -1,60 +1,80 @@
 package it.cybsec.gestoreHotel.service.impl;
 
+import it.cybsec.gestoreHotel.dto.RoomDTO;
 import it.cybsec.gestoreHotel.model.Room;
 import it.cybsec.gestoreHotel.repository.RoomRepository;
 import it.cybsec.gestoreHotel.service.RoomService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
+@Transactional
 public class RoomServiceImpl implements RoomService {
 
     private final RoomRepository roomRepository;
 
-    @Override
-    public Room createRoom(Room room) {
-        return roomRepository.save(room);
+    public RoomServiceImpl(RoomRepository roomRepository) {
+        this.roomRepository = roomRepository;
     }
 
     @Override
-    public Optional<Room> getRoomById(Long id) {
-        return roomRepository.findById(id);
+    @Transactional(readOnly = true)
+    public List<RoomDTO> getAllRooms() {
+        return roomRepository.findAll()
+                .stream()
+                .map(this::toDTO)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public List<Room> getAllRooms() {
-        return roomRepository.findAll();
+    @Transactional(readOnly = true)
+    public RoomDTO getRoomById(Long id) {
+        Room room = roomRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + id));
+        return toDTO(room);
     }
 
     @Override
-    public Room updateRoom(Long id, Room updatedRoom) {
-        return roomRepository.findById(id).map(existingRoom -> {
-            existingRoom.setRoomNumber(updatedRoom.getRoomNumber());
-            existingRoom.setRoomType(updatedRoom.getRoomType());
-            existingRoom.setRoomPricePerNight(updatedRoom.getRoomPricePerNight());
-            existingRoom.setRoomCapacity(updatedRoom.getRoomCapacity());
-            existingRoom.setRoomIsAvailable(updatedRoom.isRoomIsAvailable());
-            return roomRepository.save(existingRoom);
-        }).orElseThrow(() -> new RuntimeException("Camera non trovata con id: " + id));
+    public RoomDTO createRoom(RoomDTO roomDTO) {
+        Room toSave = toEntity(roomDTO);
+        // L'ID non deve essere settato lato create
+        toSave.setId(null);
+        Room saved = roomRepository.save(toSave);
+        return toDTO(saved);
+    }
+
+    @Override
+    public RoomDTO updateRoom(Long id, RoomDTO roomDTO) {
+        Room existing = roomRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + id));
+
+        existing.setNumber(roomDTO.getNumber());
+        existing.setType(roomDTO.getType());
+        existing.setPrice(roomDTO.getPrice());
+
+        Room updated = roomRepository.save(existing);
+        return toDTO(updated);
     }
 
     @Override
     public void deleteRoom(Long id) {
+        if (!roomRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + id);
+        }
         roomRepository.deleteById(id);
     }
 
-    @Override
-    public List<Room> getRoomsByHotel(Long hotelId) {
-        return roomRepository.findByHotelId(hotelId);
+    // ---------- Mapping ----------
+    private RoomDTO toDTO(Room room) {
+        return new RoomDTO(room.getId(), room.getNumber(), room.getType(), room.getPrice());
     }
 
-    @Override
-    public List<Room> findAvailableRoomsByFilters(Long hotelId, LocalDate startDate, LocalDate endDate, Integer minCapacity, String roomType) {
-        return roomRepository.findAvailableRoomsByFilters(hotelId, startDate, endDate, minCapacity, roomType);
+    private Room toEntity(RoomDTO dto) {
+        return new Room(dto.getId(), dto.getNumber(), dto.getType(), dto.getPrice());
     }
 }
